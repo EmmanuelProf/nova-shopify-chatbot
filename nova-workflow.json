@@ -1,0 +1,2838 @@
+{
+  "updatedAt": "2026-06-19T20:47:39.436Z",
+  "createdAt": "2026-06-15T08:32:02.873Z",
+  "id": "VxvCvUWihB2ktJiS",
+  "name": "AI Store Chatbot v3 \u00e2\u20ac\u201d Nova (Intent Classifier + Human Escalation)",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "node-webhook",
+      "name": "Shopify Chat Webhook",
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {},
+        "path": "shopify-chat-v3",
+        "responseMode": "responseNode"
+      },
+      "position": [
+        -1408,
+        400
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "webhookId": "dff0c7d3-3f07-4f2a-b9e4-c64e99966f06"
+    },
+    {
+      "id": "node-human-check",
+      "name": "IF: Human Mode?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "hm1",
+              "leftValue": "={{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).human_mode }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        -1168,
+        160
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3
+    },
+    {
+      "credentials": {
+        "telegramApi": {
+          "id": "hhjteYSrq4zcgqrY",
+          "name": "NOVA BOT"
+        }
+      },
+      "id": "node-human-fwd",
+      "name": "Telegram: Forward Customer Message",
+      "parameters": {
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        },
+        "chatId": "7937997160",
+        "text": "=\u00f0\u0178\u2019\u00ac Customer replied:\n\n\"{{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).message }}\"\n\nSession: `{{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).session_id }}`\n\n\u00e2\u2020\u00a9\u00ef\u00b8\udc8f Reply to this message to respond."
+      },
+      "position": [
+        -928,
+        80
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "webhookId": "908743a4-a9eb-4fe9-9ff0-383d9e186a30"
+    },
+    {
+      "id": "node-human-ack",
+      "name": "Respond: Message Received",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "{\"received\":true}"
+      },
+      "position": [
+        -688,
+        80
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5
+    },
+    {
+      "id": "node-poll-check",
+      "name": "IF: Poll Request?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "poll1",
+              "leftValue": "={{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).action }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "poll"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        -1168,
+        320
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3
+    },
+    {
+      "id": "node-poll-lookup",
+      "name": "Poll: Get Reply",
+      "parameters": {
+        "jsCode": "const body = typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body;\nconst rawSessionId = body.session_id;\n\nif (!rawSessionId) {\n  return [{ json: { has_reply: false, reply: null, agent_name: null } }];\n}\n\nconst staticData = $getWorkflowStaticData('global');\n\nconst altSessionId = rawSessionId.startsWith('session_')\n  ? rawSessionId.replace('session_', 'session')\n  : 'session_' + rawSessionId.slice('session'.length);\n\nconst entry = staticData[rawSessionId] || staticData[altSessionId];\nconst resolvedKey = staticData[rawSessionId] ? rawSessionId : altSessionId;\n\nif (!entry || entry.delivered) {\n  return [{ json: { has_reply: false, reply: null, agent_name: null } }];\n}\n\nstaticData[resolvedKey].delivered = true;\n\nreturn [{ json: { has_reply: true, reply: entry.reply, agent_name: entry.agent_name || 'Ebuka' } }];"
+      },
+      "position": [
+        -928,
+        240
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "node-poll-respond",
+      "name": "Poll: Respond",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ has_reply: $json.has_reply, reply: $json.reply, agent_name: $json.agent_name }) }}"
+      },
+      "position": [
+        -688,
+        240
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5
+    },
+    {
+      "id": "node-extract",
+      "name": "Extract Message Data",
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e1",
+              "name": "message",
+              "type": "string",
+              "value": "={{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).message }}"
+            },
+            {
+              "id": "e2",
+              "name": "session_id",
+              "type": "string",
+              "value": "={{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).session_id ?? $json.body.timestamp }}"
+            },
+            {
+              "id": "e3",
+              "name": "page",
+              "type": "string",
+              "value": "={{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).page ?? '' }}"
+            },
+            {
+              "id": "e4",
+              "name": "history",
+              "type": "string",
+              "value": "={{ JSON.stringify((typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).history ?? []) }}"
+            },
+            {
+              "id": "e5",
+              "name": "visitor_name",
+              "type": "string",
+              "value": "={{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).visitor_name ?? 'Customer' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        -928,
+        400
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4
+    },
+    {
+      "credentials": {
+        "openAiApi": {
+          "id": "SmIqaYwVghwaRrvt",
+          "name": "OpenAi account"
+        }
+      },
+      "id": "node-classifier",
+      "name": "OpenAI: Intent Classifier",
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "options": {},
+        "prompt": {
+          "messages": [
+            {
+              "content": "You are an intent classifier for an e-commerce customer support chatbot.\n\nRead the FULL conversation history carefully before classifying.\n\nClassify the latest message into ONE intent:\n- greeting: just saying hello with no other request\n- general_faq: shipping, payments, store hours, product questions, OR follow-up about an order already retrieved in history\n- order_lookup: wants order status AND no order retrieved yet, OR explicitly provides email to look up order\n- return_request: wants to return an item\n- complaint: unhappy, damaged item, wrong item\n- cancel_order: wants to cancel\n- escalate: ANY mention of wanting a human, agent, person, or real support\n\nCRITICAL RULES:\n1. 'speak to a human', 'talk to a person', 'real agent', 'human support', 'connect me to someone' = escalate IMMEDIATELY\n2. History has order details + follow-up = general_faq NOT order_lookup\n3. Only order_lookup if no order retrieved yet\n4. Standalone email after bot asked = order_lookup\n5. Unknown topics = general_faq\n\nReturn ONLY valid JSON:\n{\"intent\":\"<intent>\",\"email\":\"<email or null>\",\"order_number\":\"<number or null>\",\"sentiment\":\"<positive|neutral|negative>\",\"escalate\":false,\"summary\":\"<one sentence>\"}",
+              "role": "system"
+            },
+            {
+              "content": "={{ 'History:\\n' + $('Extract Message Data').item.json.history + '\\n\\nLatest message: ' + $('Extract Message Data').item.json.message }}"
+            }
+          ]
+        },
+        "requestOptions": {},
+        "resource": "chat"
+      },
+      "position": [
+        -688,
+        400
+      ],
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1.1
+    },
+    {
+      "id": "node-parse",
+      "name": "Parse Intent JSON",
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "p1",
+              "name": "intent",
+              "type": "string",
+              "value": "={{ JSON.parse($json.message.content).intent }}"
+            },
+            {
+              "id": "p2",
+              "name": "email",
+              "type": "string",
+              "value": "={{ JSON.parse($json.message.content).email }}"
+            },
+            {
+              "id": "p3",
+              "name": "order_number",
+              "type": "string",
+              "value": "={{ JSON.parse($json.message.content).order_number }}"
+            },
+            {
+              "id": "p4",
+              "name": "sentiment",
+              "type": "string",
+              "value": "={{ JSON.parse($json.message.content).sentiment }}"
+            },
+            {
+              "id": "p5",
+              "name": "escalate",
+              "type": "string",
+              "value": "={{ String(JSON.parse($json.message.content).escalate) }}"
+            },
+            {
+              "id": "p6",
+              "name": "summary",
+              "type": "string",
+              "value": "={{ JSON.parse($json.message.content).summary }}"
+            },
+            {
+              "id": "p7",
+              "name": "raw_message",
+              "type": "string",
+              "value": "={{ $('Extract Message Data').item.json.message }}"
+            },
+            {
+              "id": "p8",
+              "name": "visitor_name",
+              "type": "string",
+              "value": "={{ $('Extract Message Data').item.json.visitor_name }}"
+            },
+            {
+              "id": "p9",
+              "name": "session_id",
+              "type": "string",
+              "value": "={{ $('Extract Message Data').item.json.session_id }}"
+            },
+            {
+              "id": "p10",
+              "name": "history",
+              "type": "string",
+              "value": "={{ $('Extract Message Data').item.json.history }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        -448,
+        400
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4
+    },
+    {
+      "id": "node-route-greeting",
+      "name": "IF: Greeting?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.intent }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "greeting"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        -208,
+        208
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3
+    },
+    {
+      "id": "node-route-faq",
+      "name": "IF: FAQ?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.intent }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "general_faq"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        -208,
+        368
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3
+    },
+    {
+      "id": "node-route-order",
+      "name": "IF: Order Lookup?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c3",
+              "leftValue": "={{ $json.intent }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "order_lookup"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        -208,
+        528
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3
+    },
+    {
+      "id": "node-route-return",
+      "name": "IF: Return?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c4",
+              "leftValue": "={{ $json.intent }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "return_request"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        -208,
+        688
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3
+    },
+    {
+      "id": "node-route-complaint",
+      "name": "IF: Complaint?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c5",
+              "leftValue": "={{ $json.intent }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "complaint"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        -208,
+        848
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3
+    },
+    {
+      "id": "node-route-cancel",
+      "name": "IF: Cancel?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c6",
+              "leftValue": "={{ $json.intent }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "cancel_order"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        -208,
+        1008
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3
+    },
+    {
+      "credentials": {
+        "openAiApi": {
+          "id": "SmIqaYwVghwaRrvt",
+          "name": "OpenAi account"
+        }
+      },
+      "id": "node-ai-greeting",
+      "name": "OpenAI: Greeting",
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "options": {},
+        "prompt": {
+          "messages": [
+            {
+              "content": "You are Nova, warm friendly assistant for an online store. Welcome the customer, tell them you can help with orders, returns, products, store info. Max 2 sentences. End with 'How can I help you today?' Never say you are gathering or looking up anything.",
+              "role": "system"
+            },
+            {
+              "content": "={{ $('Extract Message Data').item.json.message }}"
+            }
+          ]
+        },
+        "requestOptions": {},
+        "resource": "chat"
+      },
+      "position": [
+        80,
+        208
+      ],
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1.1
+    },
+    {
+      "credentials": {
+        "openAiApi": {
+          "id": "SmIqaYwVghwaRrvt",
+          "name": "OpenAi account"
+        }
+      },
+      "id": "node-ai-faq",
+      "name": "OpenAI: FAQ Answer",
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "options": {},
+        "prompt": {
+          "messages": [
+            {
+              "content": "You are Nova, helpful AI assistant for an online store. Store info: premium lifestyle products, free shipping over $75, standard 3-5 days express 1-2 days, returns 30 days unused original packaging email support@theshop.com with order number, 1yr guarantee, Mon-Fri 9am-6pm EST, ships USA/Canada/UK/Australia, accepts Visa/MC/Amex/PayPal/Apple Pay/Shop Pay, gift wrap $5, one discount code, damaged item photo to support@theshop.com free replacement.\n\nIMPORTANT: You have the full conversation history. Answer follow-ups directly from context. NEVER ask for email again if order details in history.\n\nIf unrelated to store, politely redirect to support@theshop.com.",
+              "role": "system"
+            },
+            {
+              "content": "={{ 'Full history:\\n' + $('Extract Message Data').item.json.history + '\\n\\nLatest message: ' + $('Extract Message Data').item.json.message }}"
+            }
+          ]
+        },
+        "requestOptions": {},
+        "resource": "chat"
+      },
+      "position": [
+        80,
+        368
+      ],
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1.1
+    },
+    {
+      "id": "node-check-email",
+      "name": "IF: Email in Message?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "ce1",
+              "leftValue": "={{ $('Parse Intent JSON').item.json.email }}",
+              "operator": {
+                "operation": "notEmpty",
+                "type": "string"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        80,
+        528
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3
+    },
+    {
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Z2UcDwwuxaJUwrOh",
+          "name": "shopify"
+        }
+      },
+      "id": "node-shopify",
+      "maxTries": 2,
+      "name": "Shopify: Lookup Orders",
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "url": "=https://emma-automates.myshopify.com/admin/api/2024-01/orders.json?status=any&email={{ encodeURIComponent($('Parse Intent JSON').item.json.email) }}"
+      },
+      "position": [
+        320,
+        480
+      ],
+      "retryOnFail": true,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4
+    },
+    {
+      "id": "node-ask-email",
+      "name": "Respond: Ask for Email",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "{\"reply\":\"Sure! Could you share the email address you used when placing your order?\",\"awaiting_email\":true,\"intent\":\"order_lookup\"}"
+      },
+      "position": [
+        320,
+        608
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5
+    },
+    {
+      "id": "node-orders-found",
+      "name": "IF: Orders Found?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "of1",
+              "leftValue": "={{ $json.orders.length }}",
+              "operator": {
+                "operation": "gt",
+                "type": "number"
+              },
+              "rightValue": 0
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        560,
+        480
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3
+    },
+    {
+      "credentials": {
+        "openAiApi": {
+          "id": "SmIqaYwVghwaRrvt",
+          "name": "OpenAi account"
+        }
+      },
+      "id": "node-ai-summarise",
+      "name": "OpenAI: Summarise Order",
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "options": {},
+        "prompt": {
+          "messages": [
+            {
+              "content": "You are a helpful customer service assistant. Summarise the customer's most recent order: order number, status, items, total price, estimated delivery if available. Under 5 sentences. Warm and professional. End with 'Is there anything else I can help you with?'",
+              "role": "system"
+            },
+            {
+              "content": "=Order data: {{ JSON.stringify($json.orders.slice(0,3)) }}"
+            }
+          ]
+        },
+        "requestOptions": {},
+        "resource": "chat"
+      },
+      "position": [
+        800,
+        432
+      ],
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1.1
+    },
+    {
+      "credentials": {
+        "openAiApi": {
+          "id": "SmIqaYwVghwaRrvt",
+          "name": "OpenAi account"
+        }
+      },
+      "id": "node-ai-noorder",
+      "name": "OpenAI: No Order Found",
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "options": {},
+        "prompt": {
+          "messages": [
+            {
+              "content": "You are a helpful customer service assistant. No orders were found for the email provided.",
+              "role": "system"
+            },
+            {
+              "content": "Write empathetic 2-3 sentence response. Suggest different email or guest checkout. Direct to support@theshop.com."
+            }
+          ]
+        },
+        "requestOptions": {},
+        "resource": "chat"
+      },
+      "position": [
+        800,
+        560
+      ],
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1.1
+    },
+    {
+      "credentials": {
+        "openAiApi": {
+          "id": "SmIqaYwVghwaRrvt",
+          "name": "OpenAi account"
+        }
+      },
+      "id": "node-ai-return",
+      "name": "OpenAI: Return Handler",
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "options": {},
+        "prompt": {
+          "messages": [
+            {
+              "content": "You are Nova. Customer wants to return. Policy: 30 days from delivery, unused, original packaging. Email support@theshop.com with order number. Empathetic and clear. Under 4 sentences.",
+              "role": "system"
+            },
+            {
+              "content": "={{ $('Extract Message Data').item.json.message }}"
+            }
+          ]
+        },
+        "requestOptions": {},
+        "resource": "chat"
+      },
+      "position": [
+        80,
+        688
+      ],
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1.1
+    },
+    {
+      "credentials": {
+        "openAiApi": {
+          "id": "SmIqaYwVghwaRrvt",
+          "name": "OpenAi account"
+        }
+      },
+      "id": "node-ai-complaint",
+      "name": "OpenAI: Complaint Handler",
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "options": {},
+        "prompt": {
+          "messages": [
+            {
+              "content": "You are Nova. Customer has complaint or damaged/wrong item. Acknowledge frustration first. Damaged: photo to support@theshop.com for free replacement. Wrong item: apologise direct to support@theshop.com with order number. Under 5 sentences.",
+              "role": "system"
+            },
+            {
+              "content": "={{ $('Extract Message Data').item.json.message }}"
+            }
+          ]
+        },
+        "requestOptions": {},
+        "resource": "chat"
+      },
+      "position": [
+        80,
+        848
+      ],
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1.1
+    },
+    {
+      "credentials": {
+        "openAiApi": {
+          "id": "SmIqaYwVghwaRrvt",
+          "name": "OpenAi account"
+        }
+      },
+      "id": "node-ai-cancel",
+      "name": "OpenAI: Cancel Handler",
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "options": {},
+        "prompt": {
+          "messages": [
+            {
+              "content": "You are Nova. Customer wants to cancel. Must be before fulfilment - email support@theshop.com URGENT with order number. If shipped use return process. Fast and empathetic. Under 4 sentences.",
+              "role": "system"
+            },
+            {
+              "content": "={{ $('Extract Message Data').item.json.message }}"
+            }
+          ]
+        },
+        "requestOptions": {},
+        "resource": "chat"
+      },
+      "position": [
+        80,
+        1008
+      ],
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1.1
+    },
+    {
+      "continueOnFail": true,
+      "credentials": {
+        "telegramApi": {
+          "id": "hhjteYSrq4zcgqrY",
+          "name": "NOVA BOT"
+        }
+      },
+      "id": "node-telegram-escalate",
+      "name": "Telegram: Escalation Alert",
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        },
+        "chatId": "7937997160",
+        "text": "=\u00f0\u0178\u0161\u00a8 LIVE CHAT ESCALATION\n\n\u00f0\u0178\u2018\u00a4 Visitor: {{ $('Parse Intent JSON').item.json.visitor_name }}\n\u00f0\u0178\u201c\u2039 Issue: {{ $('Parse Intent JSON').item.json.summary }}\n\u00f0\u0178\u02dc\u00a4 Sentiment: {{ $('Parse Intent JSON').item.json.sentiment }}\n\n\u00f0\u0178\u2019\u00ac Their message:\n\"{{ $('Parse Intent JSON').item.json.raw_message }}\"\n\nSession: `{{ $('Parse Intent JSON').item.json.session_id }}`\n\n\u00e2\u2020\u00a9\u00ef\u00b8\udc8f Reply to THIS message to respond to the customer directly."
+      },
+      "position": [
+        320,
+        928
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "webhookId": "ec3a0d73-9e46-4d6a-b1b9-c60da7be3aef"
+    },
+    {
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "22OtkHJxHxl8Atda",
+          "name": "Gmail account"
+        }
+      },
+      "id": "node-gmail-escalate",
+      "name": "Send Escalation Email",
+      "parameters": {
+        "message": "=<h2>\u00f0\u0178\u0161\u00a8 Customer Needs Human Support</h2><p><b>Issue:</b> {{ $('Parse Intent JSON').item.json.summary }}</p><p><b>Sentiment:</b> {{ $('Parse Intent JSON').item.json.sentiment }}</p><p><b>Latest message:</b> {{ $('Parse Intent JSON').item.json.raw_message }}</p><h3>Full History</h3><pre>{{ $('Extract Message Data').item.json.history }}</pre>",
+        "options": {},
+        "sendTo": "anulugwoe@gmail.com",
+        "subject": "={{ '\u00f0\u0178\u0161\u00a8 Escalation \u00e2\u20ac\u201d ' + $('Parse Intent JSON').item.json.visitor_name + ' needs help' }}"
+      },
+      "position": [
+        320,
+        1008
+      ],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "webhookId": "3739a609-74d0-4b1c-aa4a-7379522d0a29"
+    },
+    {
+      "id": "node-respond-escalate",
+      "name": "Respond: Escalating to Human",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "{\"reply\":\"I completely understand - I am connecting you with a support team member right now. You will hear from them shortly.\",\"awaiting_email\":false,\"intent\":\"escalate\",\"human_takeover\":true}"
+      },
+      "position": [
+        560,
+        1008
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5
+    },
+    {
+      "id": "node-respond-greeting",
+      "name": "Respond: Greeting",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $('OpenAI: Greeting').item.json.message.content, awaiting_email: false, intent: 'greeting' }) }}"
+      },
+      "position": [
+        320,
+        208
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5
+    },
+    {
+      "id": "node-respond-faq",
+      "name": "Respond: FAQ Answer",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $('OpenAI: FAQ Answer').item.json.message.content, awaiting_email: false, intent: 'general_faq' }) }}"
+      },
+      "position": [
+        320,
+        368
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5
+    },
+    {
+      "id": "node-respond-order",
+      "name": "Respond: Order Summary",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $('OpenAI: Summarise Order').item.json.message.content, awaiting_email: false, intent: 'order_lookup' }) }}"
+      },
+      "position": [
+        1040,
+        432
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5
+    },
+    {
+      "id": "node-respond-noorder",
+      "name": "Respond: No Order Found",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $('OpenAI: No Order Found').item.json.message.content, awaiting_email: false, intent: 'order_lookup' }) }}"
+      },
+      "position": [
+        1040,
+        560
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5
+    },
+    {
+      "id": "node-respond-return",
+      "name": "Respond: Return Info",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $('OpenAI: Return Handler').item.json.message.content, awaiting_email: false, intent: 'return_request' }) }}"
+      },
+      "position": [
+        320,
+        688
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5
+    },
+    {
+      "id": "node-respond-complaint",
+      "name": "Respond: Complaint Handled",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $('OpenAI: Complaint Handler').item.json.message.content, awaiting_email: false, intent: 'complaint' }) }}"
+      },
+      "position": [
+        320,
+        848
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5
+    },
+    {
+      "id": "node-respond-cancel",
+      "name": "Respond: Cancel Info",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $('OpenAI: Cancel Handler').item.json.message.content, awaiting_email: false, intent: 'cancel_order' }) }}"
+      },
+      "position": [
+        320,
+        1120
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5
+    }
+  ],
+  "connections": {
+    "Shopify Chat Webhook": {
+      "main": [
+        [
+          {
+            "node": "IF: Human Mode?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Human Mode?": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Forward Customer Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF: Poll Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: Forward Customer Message": {
+      "main": [
+        [
+          {
+            "node": "Respond: Message Received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Poll Request?": {
+      "main": [
+        [
+          {
+            "node": "Poll: Get Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract Message Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll: Get Reply": {
+      "main": [
+        [
+          {
+            "node": "Poll: Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Message Data": {
+      "main": [
+        [
+          {
+            "node": "OpenAI: Intent Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI: Intent Classifier": {
+      "main": [
+        [
+          {
+            "node": "Parse Intent JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Intent JSON": {
+      "main": [
+        [
+          {
+            "node": "IF: Greeting?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Greeting?": {
+      "main": [
+        [
+          {
+            "node": "OpenAI: Greeting",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF: FAQ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: FAQ?": {
+      "main": [
+        [
+          {
+            "node": "OpenAI: FAQ Answer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF: Order Lookup?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Order Lookup?": {
+      "main": [
+        [
+          {
+            "node": "IF: Email in Message?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF: Return?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Email in Message?": {
+      "main": [
+        [
+          {
+            "node": "Shopify: Lookup Orders",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond: Ask for Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shopify: Lookup Orders": {
+      "main": [
+        [
+          {
+            "node": "IF: Orders Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Orders Found?": {
+      "main": [
+        [
+          {
+            "node": "OpenAI: Summarise Order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "OpenAI: No Order Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI: Summarise Order": {
+      "main": [
+        [
+          {
+            "node": "Respond: Order Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI: No Order Found": {
+      "main": [
+        [
+          {
+            "node": "Respond: No Order Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Return?": {
+      "main": [
+        [
+          {
+            "node": "OpenAI: Return Handler",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF: Complaint?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Complaint?": {
+      "main": [
+        [
+          {
+            "node": "OpenAI: Complaint Handler",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF: Cancel?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Cancel?": {
+      "main": [
+        [
+          {
+            "node": "OpenAI: Cancel Handler",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram: Escalation Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Escalation Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond: Escalating to Human",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI: Greeting": {
+      "main": [
+        [
+          {
+            "node": "Respond: Greeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI: FAQ Answer": {
+      "main": [
+        [
+          {
+            "node": "Respond: FAQ Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI: Return Handler": {
+      "main": [
+        [
+          {
+            "node": "Respond: Return Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI: Complaint Handler": {
+      "main": [
+        [
+          {
+            "node": "Respond: Complaint Handled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI: Cancel Handler": {
+      "main": [
+        [
+          {
+            "node": "Respond: Cancel Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: Escalation Alert": {
+      "main": [
+        [
+          {
+            "node": "Respond: Escalating to Human",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "rwColsntkdYBoCfj"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "52e5071b-a1af-4c18-8fd4-fba132ab2987",
+  "activeVersionId": "52e5071b-a1af-4c18-8fd4-fba132ab2987",
+  "versionCounter": 139,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "shared": [
+    {
+      "updatedAt": "2026-06-15T08:32:02.887Z",
+      "createdAt": "2026-06-15T08:32:02.887Z",
+      "role": "workflow:owner",
+      "workflowId": "VxvCvUWihB2ktJiS",
+      "projectId": "GlhzhZsHQxy0MxC8",
+      "project": {
+        "updatedAt": "2025-11-14T10:22:14.879Z",
+        "createdAt": "2025-11-14T10:21:33.906Z",
+        "id": "GlhzhZsHQxy0MxC8",
+        "name": "Ebuka Anulugwo <anulugwoe@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "a0c07970-541f-44c2-83a9-c8d5eaa3647a"
+      }
+    }
+  ],
+  "tags": [],
+  "activeVersion": {
+    "updatedAt": "2026-06-17T12:42:18.938Z",
+    "createdAt": "2026-06-17T12:42:18.938Z",
+    "versionId": "52e5071b-a1af-4c18-8fd4-fba132ab2987",
+    "workflowId": "VxvCvUWihB2ktJiS",
+    "nodes": [
+      {
+        "id": "node-webhook",
+        "name": "Shopify Chat Webhook",
+        "onError": "continueRegularOutput",
+        "parameters": {
+          "httpMethod": "POST",
+          "options": {},
+          "path": "shopify-chat-v3",
+          "responseMode": "responseNode"
+        },
+        "position": [
+          -1408,
+          400
+        ],
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "webhookId": "dff0c7d3-3f07-4f2a-b9e4-c64e99966f06"
+      },
+      {
+        "id": "node-human-check",
+        "name": "IF: Human Mode?",
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "hm1",
+                "leftValue": "={{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).human_mode }}",
+                "operator": {
+                  "operation": "true",
+                  "singleValue": true,
+                  "type": "boolean"
+                },
+                "rightValue": ""
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            }
+          },
+          "options": {}
+        },
+        "position": [
+          -1168,
+          160
+        ],
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3
+      },
+      {
+        "credentials": {
+          "telegramApi": {
+            "id": "hhjteYSrq4zcgqrY",
+            "name": "NOVA BOT"
+          }
+        },
+        "id": "node-human-fwd",
+        "name": "Telegram: Forward Customer Message",
+        "parameters": {
+          "additionalFields": {
+            "parse_mode": "Markdown"
+          },
+          "chatId": "7937997160",
+          "text": "=\u00f0\u0178\u2019\u00ac Customer replied:\n\n\"{{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).message }}\"\n\nSession: `{{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).session_id }}`\n\n\u00e2\u2020\u00a9\u00ef\u00b8\udc8f Reply to this message to respond."
+        },
+        "position": [
+          -928,
+          80
+        ],
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "webhookId": "908743a4-a9eb-4fe9-9ff0-383d9e186a30"
+      },
+      {
+        "id": "node-human-ack",
+        "name": "Respond: Message Received",
+        "parameters": {
+          "options": {},
+          "respondWith": "json",
+          "responseBody": "{\"received\":true}"
+        },
+        "position": [
+          -688,
+          80
+        ],
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5
+      },
+      {
+        "id": "node-poll-check",
+        "name": "IF: Poll Request?",
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "poll1",
+                "leftValue": "={{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).action }}",
+                "operator": {
+                  "operation": "equals",
+                  "type": "string"
+                },
+                "rightValue": "poll"
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            }
+          },
+          "options": {}
+        },
+        "position": [
+          -1168,
+          320
+        ],
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3
+      },
+      {
+        "id": "node-poll-lookup",
+        "name": "Poll: Get Reply",
+        "parameters": {
+          "jsCode": "const body = typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body;\nconst rawSessionId = body.session_id;\n\nif (!rawSessionId) {\n  return [{ json: { has_reply: false, reply: null, agent_name: null } }];\n}\n\nconst staticData = $getWorkflowStaticData('global');\n\nconst altSessionId = rawSessionId.startsWith('session_')\n  ? rawSessionId.replace('session_', 'session')\n  : 'session_' + rawSessionId.slice('session'.length);\n\nconst entry = staticData[rawSessionId] || staticData[altSessionId];\nconst resolvedKey = staticData[rawSessionId] ? rawSessionId : altSessionId;\n\nif (!entry || entry.delivered) {\n  return [{ json: { has_reply: false, reply: null, agent_name: null } }];\n}\n\nstaticData[resolvedKey].delivered = true;\n\nreturn [{ json: { has_reply: true, reply: entry.reply, agent_name: entry.agent_name || 'Ebuka' } }];"
+        },
+        "position": [
+          -928,
+          240
+        ],
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2
+      },
+      {
+        "id": "node-poll-respond",
+        "name": "Poll: Respond",
+        "parameters": {
+          "options": {},
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify({ has_reply: $json.has_reply, reply: $json.reply, agent_name: $json.agent_name }) }}"
+        },
+        "position": [
+          -688,
+          240
+        ],
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5
+      },
+      {
+        "id": "node-extract",
+        "name": "Extract Message Data",
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "e1",
+                "name": "message",
+                "type": "string",
+                "value": "={{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).message }}"
+              },
+              {
+                "id": "e2",
+                "name": "session_id",
+                "type": "string",
+                "value": "={{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).session_id ?? $json.body.timestamp }}"
+              },
+              {
+                "id": "e3",
+                "name": "page",
+                "type": "string",
+                "value": "={{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).page ?? '' }}"
+              },
+              {
+                "id": "e4",
+                "name": "history",
+                "type": "string",
+                "value": "={{ JSON.stringify((typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).history ?? []) }}"
+              },
+              {
+                "id": "e5",
+                "name": "visitor_name",
+                "type": "string",
+                "value": "={{ (typeof $json.body === 'string' ? JSON.parse($json.body) : $json.body).visitor_name ?? 'Customer' }}"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "position": [
+          -928,
+          400
+        ],
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4
+      },
+      {
+        "credentials": {
+          "openAiApi": {
+            "id": "SmIqaYwVghwaRrvt",
+            "name": "OpenAi account"
+          }
+        },
+        "id": "node-classifier",
+        "name": "OpenAI: Intent Classifier",
+        "onError": "continueRegularOutput",
+        "parameters": {
+          "options": {},
+          "prompt": {
+            "messages": [
+              {
+                "content": "You are an intent classifier for an e-commerce customer support chatbot.\n\nRead the FULL conversation history carefully before classifying.\n\nClassify the latest message into ONE intent:\n- greeting: just saying hello with no other request\n- general_faq: shipping, payments, store hours, product questions, OR follow-up about an order already retrieved in history\n- order_lookup: wants order status AND no order retrieved yet, OR explicitly provides email to look up order\n- return_request: wants to return an item\n- complaint: unhappy, damaged item, wrong item\n- cancel_order: wants to cancel\n- escalate: ANY mention of wanting a human, agent, person, or real support\n\nCRITICAL RULES:\n1. 'speak to a human', 'talk to a person', 'real agent', 'human support', 'connect me to someone' = escalate IMMEDIATELY\n2. History has order details + follow-up = general_faq NOT order_lookup\n3. Only order_lookup if no order retrieved yet\n4. Standalone email after bot asked = order_lookup\n5. Unknown topics = general_faq\n\nReturn ONLY valid JSON:\n{\"intent\":\"<intent>\",\"email\":\"<email or null>\",\"order_number\":\"<number or null>\",\"sentiment\":\"<positive|neutral|negative>\",\"escalate\":false,\"summary\":\"<one sentence>\"}",
+                "role": "system"
+              },
+              {
+                "content": "={{ 'History:\\n' + $('Extract Message Data').item.json.history + '\\n\\nLatest message: ' + $('Extract Message Data').item.json.message }}"
+              }
+            ]
+          },
+          "requestOptions": {},
+          "resource": "chat"
+        },
+        "position": [
+          -688,
+          400
+        ],
+        "type": "n8n-nodes-base.openAi",
+        "typeVersion": 1.1
+      },
+      {
+        "id": "node-parse",
+        "name": "Parse Intent JSON",
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "p1",
+                "name": "intent",
+                "type": "string",
+                "value": "={{ JSON.parse($json.message.content).intent }}"
+              },
+              {
+                "id": "p2",
+                "name": "email",
+                "type": "string",
+                "value": "={{ JSON.parse($json.message.content).email }}"
+              },
+              {
+                "id": "p3",
+                "name": "order_number",
+                "type": "string",
+                "value": "={{ JSON.parse($json.message.content).order_number }}"
+              },
+              {
+                "id": "p4",
+                "name": "sentiment",
+                "type": "string",
+                "value": "={{ JSON.parse($json.message.content).sentiment }}"
+              },
+              {
+                "id": "p5",
+                "name": "escalate",
+                "type": "string",
+                "value": "={{ String(JSON.parse($json.message.content).escalate) }}"
+              },
+              {
+                "id": "p6",
+                "name": "summary",
+                "type": "string",
+                "value": "={{ JSON.parse($json.message.content).summary }}"
+              },
+              {
+                "id": "p7",
+                "name": "raw_message",
+                "type": "string",
+                "value": "={{ $('Extract Message Data').item.json.message }}"
+              },
+              {
+                "id": "p8",
+                "name": "visitor_name",
+                "type": "string",
+                "value": "={{ $('Extract Message Data').item.json.visitor_name }}"
+              },
+              {
+                "id": "p9",
+                "name": "session_id",
+                "type": "string",
+                "value": "={{ $('Extract Message Data').item.json.session_id }}"
+              },
+              {
+                "id": "p10",
+                "name": "history",
+                "type": "string",
+                "value": "={{ $('Extract Message Data').item.json.history }}"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "position": [
+          -448,
+          400
+        ],
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4
+      },
+      {
+        "id": "node-route-greeting",
+        "name": "IF: Greeting?",
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "c1",
+                "leftValue": "={{ $json.intent }}",
+                "operator": {
+                  "operation": "equals",
+                  "type": "string"
+                },
+                "rightValue": "greeting"
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            }
+          },
+          "options": {}
+        },
+        "position": [
+          -208,
+          208
+        ],
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3
+      },
+      {
+        "id": "node-route-faq",
+        "name": "IF: FAQ?",
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "c2",
+                "leftValue": "={{ $json.intent }}",
+                "operator": {
+                  "operation": "equals",
+                  "type": "string"
+                },
+                "rightValue": "general_faq"
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            }
+          },
+          "options": {}
+        },
+        "position": [
+          -208,
+          368
+        ],
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3
+      },
+      {
+        "id": "node-route-order",
+        "name": "IF: Order Lookup?",
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "c3",
+                "leftValue": "={{ $json.intent }}",
+                "operator": {
+                  "operation": "equals",
+                  "type": "string"
+                },
+                "rightValue": "order_lookup"
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            }
+          },
+          "options": {}
+        },
+        "position": [
+          -208,
+          528
+        ],
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3
+      },
+      {
+        "id": "node-route-return",
+        "name": "IF: Return?",
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "c4",
+                "leftValue": "={{ $json.intent }}",
+                "operator": {
+                  "operation": "equals",
+                  "type": "string"
+                },
+                "rightValue": "return_request"
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            }
+          },
+          "options": {}
+        },
+        "position": [
+          -208,
+          688
+        ],
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3
+      },
+      {
+        "id": "node-route-complaint",
+        "name": "IF: Complaint?",
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "c5",
+                "leftValue": "={{ $json.intent }}",
+                "operator": {
+                  "operation": "equals",
+                  "type": "string"
+                },
+                "rightValue": "complaint"
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            }
+          },
+          "options": {}
+        },
+        "position": [
+          -208,
+          848
+        ],
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3
+      },
+      {
+        "id": "node-route-cancel",
+        "name": "IF: Cancel?",
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "c6",
+                "leftValue": "={{ $json.intent }}",
+                "operator": {
+                  "operation": "equals",
+                  "type": "string"
+                },
+                "rightValue": "cancel_order"
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            }
+          },
+          "options": {}
+        },
+        "position": [
+          -208,
+          1008
+        ],
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3
+      },
+      {
+        "credentials": {
+          "openAiApi": {
+            "id": "SmIqaYwVghwaRrvt",
+            "name": "OpenAi account"
+          }
+        },
+        "id": "node-ai-greeting",
+        "name": "OpenAI: Greeting",
+        "onError": "continueRegularOutput",
+        "parameters": {
+          "options": {},
+          "prompt": {
+            "messages": [
+              {
+                "content": "You are Nova, warm friendly assistant for an online store. Welcome the customer, tell them you can help with orders, returns, products, store info. Max 2 sentences. End with 'How can I help you today?' Never say you are gathering or looking up anything.",
+                "role": "system"
+              },
+              {
+                "content": "={{ $('Extract Message Data').item.json.message }}"
+              }
+            ]
+          },
+          "requestOptions": {},
+          "resource": "chat"
+        },
+        "position": [
+          80,
+          208
+        ],
+        "type": "n8n-nodes-base.openAi",
+        "typeVersion": 1.1
+      },
+      {
+        "credentials": {
+          "openAiApi": {
+            "id": "SmIqaYwVghwaRrvt",
+            "name": "OpenAi account"
+          }
+        },
+        "id": "node-ai-faq",
+        "name": "OpenAI: FAQ Answer",
+        "onError": "continueRegularOutput",
+        "parameters": {
+          "options": {},
+          "prompt": {
+            "messages": [
+              {
+                "content": "You are Nova, helpful AI assistant for an online store. Store info: premium lifestyle products, free shipping over $75, standard 3-5 days express 1-2 days, returns 30 days unused original packaging email support@theshop.com with order number, 1yr guarantee, Mon-Fri 9am-6pm EST, ships USA/Canada/UK/Australia, accepts Visa/MC/Amex/PayPal/Apple Pay/Shop Pay, gift wrap $5, one discount code, damaged item photo to support@theshop.com free replacement.\n\nIMPORTANT: You have the full conversation history. Answer follow-ups directly from context. NEVER ask for email again if order details in history.\n\nIf unrelated to store, politely redirect to support@theshop.com.",
+                "role": "system"
+              },
+              {
+                "content": "={{ 'Full history:\\n' + $('Extract Message Data').item.json.history + '\\n\\nLatest message: ' + $('Extract Message Data').item.json.message }}"
+              }
+            ]
+          },
+          "requestOptions": {},
+          "resource": "chat"
+        },
+        "position": [
+          80,
+          368
+        ],
+        "type": "n8n-nodes-base.openAi",
+        "typeVersion": 1.1
+      },
+      {
+        "id": "node-check-email",
+        "name": "IF: Email in Message?",
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "ce1",
+                "leftValue": "={{ $('Parse Intent JSON').item.json.email }}",
+                "operator": {
+                  "operation": "notEmpty",
+                  "type": "string"
+                },
+                "rightValue": ""
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            }
+          },
+          "options": {}
+        },
+        "position": [
+          80,
+          528
+        ],
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3
+      },
+      {
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "Z2UcDwwuxaJUwrOh",
+            "name": "shopify"
+          }
+        },
+        "id": "node-shopify",
+        "maxTries": 2,
+        "name": "Shopify: Lookup Orders",
+        "onError": "continueRegularOutput",
+        "parameters": {
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "options": {},
+          "url": "=https://emma-automates.myshopify.com/admin/api/2024-01/orders.json?status=any&email={{ encodeURIComponent($('Parse Intent JSON').item.json.email) }}"
+        },
+        "position": [
+          320,
+          480
+        ],
+        "retryOnFail": true,
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.4
+      },
+      {
+        "id": "node-ask-email",
+        "name": "Respond: Ask for Email",
+        "parameters": {
+          "options": {},
+          "respondWith": "json",
+          "responseBody": "{\"reply\":\"Sure! Could you share the email address you used when placing your order?\",\"awaiting_email\":true,\"intent\":\"order_lookup\"}"
+        },
+        "position": [
+          320,
+          608
+        ],
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5
+      },
+      {
+        "id": "node-orders-found",
+        "name": "IF: Orders Found?",
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "of1",
+                "leftValue": "={{ $json.orders.length }}",
+                "operator": {
+                  "operation": "gt",
+                  "type": "number"
+                },
+                "rightValue": 0
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            }
+          },
+          "options": {}
+        },
+        "position": [
+          560,
+          480
+        ],
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3
+      },
+      {
+        "credentials": {
+          "openAiApi": {
+            "id": "SmIqaYwVghwaRrvt",
+            "name": "OpenAi account"
+          }
+        },
+        "id": "node-ai-summarise",
+        "name": "OpenAI: Summarise Order",
+        "onError": "continueRegularOutput",
+        "parameters": {
+          "options": {},
+          "prompt": {
+            "messages": [
+              {
+                "content": "You are a helpful customer service assistant. Summarise the customer's most recent order: order number, status, items, total price, estimated delivery if available. Under 5 sentences. Warm and professional. End with 'Is there anything else I can help you with?'",
+                "role": "system"
+              },
+              {
+                "content": "=Order data: {{ JSON.stringify($json.orders.slice(0,3)) }}"
+              }
+            ]
+          },
+          "requestOptions": {},
+          "resource": "chat"
+        },
+        "position": [
+          800,
+          432
+        ],
+        "type": "n8n-nodes-base.openAi",
+        "typeVersion": 1.1
+      },
+      {
+        "credentials": {
+          "openAiApi": {
+            "id": "SmIqaYwVghwaRrvt",
+            "name": "OpenAi account"
+          }
+        },
+        "id": "node-ai-noorder",
+        "name": "OpenAI: No Order Found",
+        "onError": "continueRegularOutput",
+        "parameters": {
+          "options": {},
+          "prompt": {
+            "messages": [
+              {
+                "content": "You are a helpful customer service assistant. No orders were found for the email provided.",
+                "role": "system"
+              },
+              {
+                "content": "Write empathetic 2-3 sentence response. Suggest different email or guest checkout. Direct to support@theshop.com."
+              }
+            ]
+          },
+          "requestOptions": {},
+          "resource": "chat"
+        },
+        "position": [
+          800,
+          560
+        ],
+        "type": "n8n-nodes-base.openAi",
+        "typeVersion": 1.1
+      },
+      {
+        "credentials": {
+          "openAiApi": {
+            "id": "SmIqaYwVghwaRrvt",
+            "name": "OpenAi account"
+          }
+        },
+        "id": "node-ai-return",
+        "name": "OpenAI: Return Handler",
+        "onError": "continueRegularOutput",
+        "parameters": {
+          "options": {},
+          "prompt": {
+            "messages": [
+              {
+                "content": "You are Nova. Customer wants to return. Policy: 30 days from delivery, unused, original packaging. Email support@theshop.com with order number. Empathetic and clear. Under 4 sentences.",
+                "role": "system"
+              },
+              {
+                "content": "={{ $('Extract Message Data').item.json.message }}"
+              }
+            ]
+          },
+          "requestOptions": {},
+          "resource": "chat"
+        },
+        "position": [
+          80,
+          688
+        ],
+        "type": "n8n-nodes-base.openAi",
+        "typeVersion": 1.1
+      },
+      {
+        "credentials": {
+          "openAiApi": {
+            "id": "SmIqaYwVghwaRrvt",
+            "name": "OpenAi account"
+          }
+        },
+        "id": "node-ai-complaint",
+        "name": "OpenAI: Complaint Handler",
+        "onError": "continueRegularOutput",
+        "parameters": {
+          "options": {},
+          "prompt": {
+            "messages": [
+              {
+                "content": "You are Nova. Customer has complaint or damaged/wrong item. Acknowledge frustration first. Damaged: photo to support@theshop.com for free replacement. Wrong item: apologise direct to support@theshop.com with order number. Under 5 sentences.",
+                "role": "system"
+              },
+              {
+                "content": "={{ $('Extract Message Data').item.json.message }}"
+              }
+            ]
+          },
+          "requestOptions": {},
+          "resource": "chat"
+        },
+        "position": [
+          80,
+          848
+        ],
+        "type": "n8n-nodes-base.openAi",
+        "typeVersion": 1.1
+      },
+      {
+        "credentials": {
+          "openAiApi": {
+            "id": "SmIqaYwVghwaRrvt",
+            "name": "OpenAi account"
+          }
+        },
+        "id": "node-ai-cancel",
+        "name": "OpenAI: Cancel Handler",
+        "onError": "continueRegularOutput",
+        "parameters": {
+          "options": {},
+          "prompt": {
+            "messages": [
+              {
+                "content": "You are Nova. Customer wants to cancel. Must be before fulfilment - email support@theshop.com URGENT with order number. If shipped use return process. Fast and empathetic. Under 4 sentences.",
+                "role": "system"
+              },
+              {
+                "content": "={{ $('Extract Message Data').item.json.message }}"
+              }
+            ]
+          },
+          "requestOptions": {},
+          "resource": "chat"
+        },
+        "position": [
+          80,
+          1008
+        ],
+        "type": "n8n-nodes-base.openAi",
+        "typeVersion": 1.1
+      },
+      {
+        "continueOnFail": true,
+        "credentials": {
+          "telegramApi": {
+            "id": "hhjteYSrq4zcgqrY",
+            "name": "NOVA BOT"
+          }
+        },
+        "id": "node-telegram-escalate",
+        "name": "Telegram: Escalation Alert",
+        "onError": "continueRegularOutput",
+        "parameters": {
+          "additionalFields": {
+            "parse_mode": "Markdown"
+          },
+          "chatId": "7937997160",
+          "text": "=\u00f0\u0178\u0161\u00a8 LIVE CHAT ESCALATION\n\n\u00f0\u0178\u2018\u00a4 Visitor: {{ $('Parse Intent JSON').item.json.visitor_name }}\n\u00f0\u0178\u201c\u2039 Issue: {{ $('Parse Intent JSON').item.json.summary }}\n\u00f0\u0178\u02dc\u00a4 Sentiment: {{ $('Parse Intent JSON').item.json.sentiment }}\n\n\u00f0\u0178\u2019\u00ac Their message:\n\"{{ $('Parse Intent JSON').item.json.raw_message }}\"\n\nSession: `{{ $('Parse Intent JSON').item.json.session_id }}`\n\n\u00e2\u2020\u00a9\u00ef\u00b8\udc8f Reply to THIS message to respond to the customer directly."
+        },
+        "position": [
+          320,
+          928
+        ],
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "webhookId": "ec3a0d73-9e46-4d6a-b1b9-c60da7be3aef"
+      },
+      {
+        "credentials": {
+          "gmailOAuth2": {
+            "id": "22OtkHJxHxl8Atda",
+            "name": "Gmail account"
+          }
+        },
+        "id": "node-gmail-escalate",
+        "name": "Send Escalation Email",
+        "parameters": {
+          "message": "=<h2>\u00f0\u0178\u0161\u00a8 Customer Needs Human Support</h2><p><b>Issue:</b> {{ $('Parse Intent JSON').item.json.summary }}</p><p><b>Sentiment:</b> {{ $('Parse Intent JSON').item.json.sentiment }}</p><p><b>Latest message:</b> {{ $('Parse Intent JSON').item.json.raw_message }}</p><h3>Full History</h3><pre>{{ $('Extract Message Data').item.json.history }}</pre>",
+          "options": {},
+          "sendTo": "anulugwoe@gmail.com",
+          "subject": "={{ '\u00f0\u0178\u0161\u00a8 Escalation \u00e2\u20ac\u201d ' + $('Parse Intent JSON').item.json.visitor_name + ' needs help' }}"
+        },
+        "position": [
+          320,
+          1008
+        ],
+        "type": "n8n-nodes-base.gmail",
+        "typeVersion": 2.2,
+        "webhookId": "3739a609-74d0-4b1c-aa4a-7379522d0a29"
+      },
+      {
+        "id": "node-respond-escalate",
+        "name": "Respond: Escalating to Human",
+        "parameters": {
+          "options": {},
+          "respondWith": "json",
+          "responseBody": "{\"reply\":\"I completely understand - I am connecting you with a support team member right now. You will hear from them shortly.\",\"awaiting_email\":false,\"intent\":\"escalate\",\"human_takeover\":true}"
+        },
+        "position": [
+          560,
+          1008
+        ],
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5
+      },
+      {
+        "id": "node-respond-greeting",
+        "name": "Respond: Greeting",
+        "parameters": {
+          "options": {},
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify({ reply: $('OpenAI: Greeting').item.json.message.content, awaiting_email: false, intent: 'greeting' }) }}"
+        },
+        "position": [
+          320,
+          208
+        ],
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5
+      },
+      {
+        "id": "node-respond-faq",
+        "name": "Respond: FAQ Answer",
+        "parameters": {
+          "options": {},
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify({ reply: $('OpenAI: FAQ Answer').item.json.message.content, awaiting_email: false, intent: 'general_faq' }) }}"
+        },
+        "position": [
+          320,
+          368
+        ],
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5
+      },
+      {
+        "id": "node-respond-order",
+        "name": "Respond: Order Summary",
+        "parameters": {
+          "options": {},
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify({ reply: $('OpenAI: Summarise Order').item.json.message.content, awaiting_email: false, intent: 'order_lookup' }) }}"
+        },
+        "position": [
+          1040,
+          432
+        ],
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5
+      },
+      {
+        "id": "node-respond-noorder",
+        "name": "Respond: No Order Found",
+        "parameters": {
+          "options": {},
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify({ reply: $('OpenAI: No Order Found').item.json.message.content, awaiting_email: false, intent: 'order_lookup' }) }}"
+        },
+        "position": [
+          1040,
+          560
+        ],
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5
+      },
+      {
+        "id": "node-respond-return",
+        "name": "Respond: Return Info",
+        "parameters": {
+          "options": {},
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify({ reply: $('OpenAI: Return Handler').item.json.message.content, awaiting_email: false, intent: 'return_request' }) }}"
+        },
+        "position": [
+          320,
+          688
+        ],
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5
+      },
+      {
+        "id": "node-respond-complaint",
+        "name": "Respond: Complaint Handled",
+        "parameters": {
+          "options": {},
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify({ reply: $('OpenAI: Complaint Handler').item.json.message.content, awaiting_email: false, intent: 'complaint' }) }}"
+        },
+        "position": [
+          320,
+          848
+        ],
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5
+      },
+      {
+        "id": "node-respond-cancel",
+        "name": "Respond: Cancel Info",
+        "parameters": {
+          "options": {},
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify({ reply: $('OpenAI: Cancel Handler').item.json.message.content, awaiting_email: false, intent: 'cancel_order' }) }}"
+        },
+        "position": [
+          320,
+          1120
+        ],
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5
+      }
+    ],
+    "connections": {
+      "Shopify Chat Webhook": {
+        "main": [
+          [
+            {
+              "node": "IF: Human Mode?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "IF: Human Mode?": {
+        "main": [
+          [
+            {
+              "node": "Telegram: Forward Customer Message",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "IF: Poll Request?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Telegram: Forward Customer Message": {
+        "main": [
+          [
+            {
+              "node": "Respond: Message Received",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "IF: Poll Request?": {
+        "main": [
+          [
+            {
+              "node": "Poll: Get Reply",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Extract Message Data",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Poll: Get Reply": {
+        "main": [
+          [
+            {
+              "node": "Poll: Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Extract Message Data": {
+        "main": [
+          [
+            {
+              "node": "OpenAI: Intent Classifier",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI: Intent Classifier": {
+        "main": [
+          [
+            {
+              "node": "Parse Intent JSON",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Parse Intent JSON": {
+        "main": [
+          [
+            {
+              "node": "IF: Greeting?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "IF: Greeting?": {
+        "main": [
+          [
+            {
+              "node": "OpenAI: Greeting",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "IF: FAQ?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "IF: FAQ?": {
+        "main": [
+          [
+            {
+              "node": "OpenAI: FAQ Answer",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "IF: Order Lookup?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "IF: Order Lookup?": {
+        "main": [
+          [
+            {
+              "node": "IF: Email in Message?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "IF: Return?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "IF: Email in Message?": {
+        "main": [
+          [
+            {
+              "node": "Shopify: Lookup Orders",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Respond: Ask for Email",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Shopify: Lookup Orders": {
+        "main": [
+          [
+            {
+              "node": "IF: Orders Found?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "IF: Orders Found?": {
+        "main": [
+          [
+            {
+              "node": "OpenAI: Summarise Order",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "OpenAI: No Order Found",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI: Summarise Order": {
+        "main": [
+          [
+            {
+              "node": "Respond: Order Summary",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI: No Order Found": {
+        "main": [
+          [
+            {
+              "node": "Respond: No Order Found",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "IF: Return?": {
+        "main": [
+          [
+            {
+              "node": "OpenAI: Return Handler",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "IF: Complaint?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "IF: Complaint?": {
+        "main": [
+          [
+            {
+              "node": "OpenAI: Complaint Handler",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "IF: Cancel?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "IF: Cancel?": {
+        "main": [
+          [
+            {
+              "node": "OpenAI: Cancel Handler",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Telegram: Escalation Alert",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Send Escalation Email",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Respond: Escalating to Human",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI: Greeting": {
+        "main": [
+          [
+            {
+              "node": "Respond: Greeting",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI: FAQ Answer": {
+        "main": [
+          [
+            {
+              "node": "Respond: FAQ Answer",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI: Return Handler": {
+        "main": [
+          [
+            {
+              "node": "Respond: Return Info",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI: Complaint Handler": {
+        "main": [
+          [
+            {
+              "node": "Respond: Complaint Handled",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI: Cancel Handler": {
+        "main": [
+          [
+            {
+              "node": "Respond: Cancel Info",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Telegram: Escalation Alert": {
+        "main": [
+          [
+            {
+              "node": "Respond: Escalating to Human",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "Ebuka Anulugwo",
+    "name": null,
+    "description": null,
+    "autosaved": false,
+    "workflowPublishHistory": [
+      {
+        "createdAt": "2026-06-17T12:42:19.402Z",
+        "id": 305,
+        "workflowId": "VxvCvUWihB2ktJiS",
+        "versionId": "52e5071b-a1af-4c18-8fd4-fba132ab2987",
+        "event": "activated",
+        "userId": "a0c07970-541f-44c2-83a9-c8d5eaa3647a"
+      },
+      {
+        "createdAt": "2026-06-19T20:47:39.675Z",
+        "id": 317,
+        "workflowId": "VxvCvUWihB2ktJiS",
+        "versionId": "52e5071b-a1af-4c18-8fd4-fba132ab2987",
+        "event": "activated",
+        "userId": "a0c07970-541f-44c2-83a9-c8d5eaa3647a"
+      },
+      {
+        "createdAt": "2026-06-17T12:42:19.315Z",
+        "id": 304,
+        "workflowId": "VxvCvUWihB2ktJiS",
+        "versionId": "52e5071b-a1af-4c18-8fd4-fba132ab2987",
+        "event": "deactivated",
+        "userId": "a0c07970-541f-44c2-83a9-c8d5eaa3647a"
+      },
+      {
+        "createdAt": "2026-06-19T20:47:39.622Z",
+        "id": 316,
+        "workflowId": "VxvCvUWihB2ktJiS",
+        "versionId": "52e5071b-a1af-4c18-8fd4-fba132ab2987",
+        "event": "deactivated",
+        "userId": "a0c07970-541f-44c2-83a9-c8d5eaa3647a"
+      }
+    ]
+  }
+}
